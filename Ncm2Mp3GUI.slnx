@@ -1,0 +1,14 @@
+<Solution>
+  <Configurations>
+    <Platform Name="ARM64" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Ncm2Mp3/Ncm2Mp3.csproj" Id="64c5c29e-337e-446d-bf1e-ad67e8dbcee6" />
+  <Project Path="Ncm2Mp3GUI/Ncm2Mp3GUI.csproj">
+    <Platform Solution="*|ARM64" Project="ARM64" />
+    <Platform Solution="*|x64" Project="x64" />
+    <Platform Solution="*|x86" Project="x86" />
+    <Deploy />
+  </Project>
+</Solution>

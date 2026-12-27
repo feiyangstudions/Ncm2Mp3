@@ -1,0 +1,53 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Ncm2Mp3GUI.Controls.MediaItemControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Ncm2Mp3GUI.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!-- Container 是动画的目标：Opacity 做淡入淡出，SlideTransform 做上下滑动，
+         隐藏 / 删除时再把它收拢到 0。初始 Opacity=0，等 Loaded 里播放入场动画。 -->
+    <Grid x:Name="Container" Padding="12" ColumnSpacing="16"
+          BorderThickness="0,0,0,1"
+          BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+          Opacity="0">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="SlideTransform" Y="16"/>
+        </Grid.RenderTransform>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Width="64" Height="64" CornerRadius="6">
+            <Image Source="{x:Bind ImageSource, Mode=OneWay}" Stretch="UniformToFill"/>
+        </Border>
+
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+            <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="15"
+                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{x:Bind Subtitle, Mode=OneWay}" FontSize="13"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                    VerticalAlignment="Center">
+            <Button x:Uid="PlayButton" Command="{x:Bind PlayCommand, Mode=OneWay}">
+                <FontIcon Glyph="&#xE768;" FontSize="16"/>
+            </Button>
+            <Button x:Uid="SaveAsButton" Command="{x:Bind SaveAsCommand, Mode=OneWay}">
+                <FontIcon Glyph="&#xE105;" FontSize="16"/>
+            </Button>
+            <!-- 删除改用 Click 事件：先播退出动画，动画播完再执行 DeleteCommand 移除条目 -->
+            <Button x:Uid="DeleteButton" Click="DeleteButton_Click"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}">
+                <FontIcon Glyph="&#xE74D;" FontSize="16"/>
+            </Button>
+        </StackPanel>
+    </Grid>
+</UserControl>
