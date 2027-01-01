@@ -59,7 +59,7 @@ jobs:
             -o .\installer\publish\${{ matrix.rid }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-            - name: 编译 Inno Setup 安装包
+      - name: 编译 Inno Setup 安装包
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
