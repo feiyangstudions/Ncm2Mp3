@@ -75,7 +75,6 @@ jobs:
           Write-Host "ISCC       : $iscc"
           Write-Host "Script     : $script (exists: $(Test-Path $script))"
           Write-Host "PublishDir : $publishDir (files: $((Get-ChildItem $publishDir -ErrorAction SilentlyContinue).Count))"
-          Write-Host "Language   : $langFile (exists: $(Test-Path $langFile))"
           Write-Host "OutputDir  : $outputDir"
           Write-Host "AppVersion : $env:APP_VERSION"
 
