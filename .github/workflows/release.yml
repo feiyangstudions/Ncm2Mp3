@@ -69,7 +69,6 @@ jobs:
 
           $script = Join-Path $root "installer\Ncm2Mp3-${{ matrix.arch }}.iss"
           $publishDir = Join-Path $root "publish\${{ matrix.rid }}"
-          $langFile = Join-Path $root "installer\languages\ChineseSimplified.isl"
           $outputDir = Join-Path $root "output"
           New-Item -ItemType Directory -Force $outputDir | Out-Null
 
@@ -81,7 +80,6 @@ jobs:
           Write-Host "AppVersion : $env:APP_VERSION"
 
           if (-not (Test-Path $script)) { throw "找不到脚本文件: $script" }
-          if (-not (Test-Path $langFile)) { throw "找不到中文语言包: $langFile" }
           if (-not (Test-Path (Join-Path $publishDir "Ncm2Mp3GUI.exe"))) { throw "找不到发布产物: $publishDir\Ncm2Mp3GUI.exe" }
 
           & $iscc "/DMyAppVersion=$env:APP_VERSION" "--output-dir=$outputDir" $script
