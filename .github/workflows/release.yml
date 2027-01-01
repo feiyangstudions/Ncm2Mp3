@@ -70,19 +70,22 @@ jobs:
           $script = Join-Path $root "installer\Ncm2Mp3-${{ matrix.arch }}.iss"
           $publishDir = Join-Path $root "publish\${{ matrix.rid }}"
           $outputDir = Join-Path $root "output"
-          New-Item -ItemType Directory -Force $outputDir | Out-Null
 
           Write-Host "ISCC       : $iscc"
           Write-Host "Script     : $script (exists: $(Test-Path $script))"
           Write-Host "PublishDir : $publishDir (files: $((Get-ChildItem $publishDir -ErrorAction SilentlyContinue).Count))"
-          Write-Host "OutputDir  : $outputDir"
+          Write-Host "OutputDir  : $outputDir (由 .iss 的 OutputDir=..\output 决定)"
           Write-Host "AppVersion : $env:APP_VERSION"
 
           if (-not (Test-Path $script)) { throw "找不到脚本文件: $script" }
           if (-not (Test-Path (Join-Path $publishDir "Ncm2Mp3GUI.exe"))) { throw "找不到发布产物: $publishDir\Ncm2Mp3GUI.exe" }
 
-          & $iscc "/DMyAppVersion=$env:APP_VERSION" "--output-dir=$outputDir" $script
+          & $iscc "/DMyAppVersion=$env:APP_VERSION" $script
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setup = Join-Path $outputDir "Ncm2Mp3-${{ matrix.arch }}-${{ env.APP_VERSION }}-Setup.exe"
+          if (-not (Test-Path $setup)) { throw "ISCC 未生成预期安装包: $setup" }
+          Write-Host "Generated  : $setup"
 
       - name: 上传安装包工件
         uses: actions/upload-artifact@v4
