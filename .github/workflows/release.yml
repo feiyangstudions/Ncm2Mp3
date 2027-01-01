@@ -59,12 +59,31 @@ jobs:
             -o .\installer\publish\${{ matrix.rid }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: 编译 Inno Setup 安装包
+            - name: 编译 Inno Setup 安装包
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { $iscc = (Get-Command iscc -ErrorAction Stop).Source }
-          & $iscc /DMyAppVersion="$env:APP_VERSION" "${{ matrix.iss }}"
+
+          $script = Join-Path $root "installer\Ncm2Mp3-${{ matrix.arch }}.iss"
+          $publishDir = Join-Path $root "installer\publish\${{ matrix.rid }}"
+          $langFile = Join-Path $root "installer\languages\ChineseSimplified.isl"
+
+          Write-Host "CWD        : $(Get-Location)"
+          Write-Host "ISCC       : $iscc (exists: $(Test-Path $iscc))"
+          Write-Host "Script     : $script (exists: $(Test-Path $script))"
+          Write-Host "PublishDir : $publishDir (files: $((Get-ChildItem $publishDir -ErrorAction SilentlyContinue).Count))"
+          Write-Host "Language   : $langFile (exists: $(Test-Path $langFile))"
+          Write-Host "AppVersion : $env:APP_VERSION"
+
+          if (-not (Test-Path $script)) { throw "找不到脚本文件: $script" }
+          if (-not (Test-Path $langFile)) { throw "找不到中文语言包: $langFile" }
+          if (-not (Test-Path (Join-Path $publishDir "Ncm2Mp3GUI.exe"))) { throw "找不到发布产物: $publishDir\Ncm2Mp3GUI.exe" }
+
+          $define = "/DMyAppVersion=$env:APP_VERSION"
+          & $iscc $define $script
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 上传安装包工件
