@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '发布标签，例如 v1.0.1（开头可带 v，安装包版本会自动去掉）'
+        description: '发布标签，例如 v1.1.0（安装包版本会自动去掉开头的 v）'
         required: true
         type: string
-        default: v1.0.0
+        default: v1.1.0
   push:
     tags:
       - 'v*'
@@ -42,7 +42,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'   # 按 .csproj 的 TargetFramework 修改；有 global.json 可删此行
+          dotnet-version: '10.0.x'
 
       - name: 解析版本号
         shell: pwsh
@@ -69,15 +69,18 @@ jobs:
 
           $script = Join-Path $root "installer\Ncm2Mp3-${{ matrix.arch }}.iss"
           $publishDir = Join-Path $root "publish\${{ matrix.rid }}"
+          $langFile = Join-Path $root "installer\languages\ChineseSimplified.isl"
           $outputDir = Join-Path $root "output"
 
           Write-Host "ISCC       : $iscc"
           Write-Host "Script     : $script (exists: $(Test-Path $script))"
           Write-Host "PublishDir : $publishDir (files: $((Get-ChildItem $publishDir -ErrorAction SilentlyContinue).Count))"
+          Write-Host "Language   : $langFile (exists: $(Test-Path $langFile))"
           Write-Host "OutputDir  : $outputDir (由 .iss 的 OutputDir=..\output 决定)"
           Write-Host "AppVersion : $env:APP_VERSION"
 
           if (-not (Test-Path $script)) { throw "找不到脚本文件: $script" }
+          if (-not (Test-Path $langFile)) { throw "找不到中文语言包: $langFile" }
           if (-not (Test-Path (Join-Path $publishDir "Ncm2Mp3GUI.exe"))) { throw "找不到发布产物: $publishDir\Ncm2Mp3GUI.exe" }
 
           & $iscc "/DMyAppVersion=$env:APP_VERSION" $script
@@ -92,14 +95,6 @@ jobs:
         with:
           name: setup-${{ matrix.arch }}
           path: output/Ncm2Mp3-${{ matrix.arch }}-${{ env.APP_VERSION }}-Setup.exe
-          if-no-files-found: error
-
-
-      - name: 上传安装包工件
-        uses: actions/upload-artifact@v4
-        with:
-          name: setup-${{ matrix.arch }}
-          path: installer/output/Ncm2Mp3-${{ matrix.arch }}-${{ env.APP_VERSION }}-Setup.exe
           if-no-files-found: error
 
   release-draft:
