@@ -5,6 +5,7 @@ using Windows.System;
 using Ncm2Mp3;
 using Ncm2Mp3GUI.Helpers;
 using Ncm2Mp3GUI.Models;
+using System.Linq.Expressions;
 
 namespace Ncm2Mp3GUI
 {
@@ -24,9 +25,7 @@ namespace Ncm2Mp3GUI
             {
                 if(File.Exists(filePath))
                 {
-                    var inputPath = FileSystemHelper.GetUniqueTempPath(TempDirPath, Path.GetFileName(filePath));
-                    File.Copy(filePath, inputPath, false);
-                    var trackInfo = NcmConverter.ReadTrackInfo(inputPath);
+                    var trackInfo = NcmConverter.ReadTrackInfo(filePath);
                     // 封面存成临时目录下的本地文件，文件名用序号而不是歌曲标题
                     // （标题可能含 \ / : * ? " < > | 等非法字符，也可能重名），扩展名按图片内容判断。
                     // ImagePath 直接传这个本地路径，由 MediaItemControl 自己读取解码。
@@ -38,12 +37,29 @@ namespace Ncm2Mp3GUI
                     }
                     var outputfilename = $"{Path.GetFileNameWithoutExtension(filePath)}.{trackInfo.Metadata.DeclaredFormat}";
                     var outputPath = FileSystemHelper.GetUniqueTempPath(Path.Combine(TempDirPath, "Output"), outputfilename);
-                    NcmDecodeResult r = NcmConverter.Convert(inputPath, outputPath);
                     var item = new MediaItem
                     {
                         ImagePath = coverPath,
                         OutputPath = outputPath,
-                        TempSourcePath = inputPath,
+                        GetTempOutputFile = () => 
+                        {
+                            if (!File.Exists(filePath)) throw new FileNotFoundException($"源文件不存在：{filePath}");
+                            if (!File.Exists(outputPath))
+                            {
+                                // 转换后的音频文件不存在时才执行转换，避免重复转换
+                                NcmConverter.Convert(filePath, outputPath);
+                            }
+                            return outputPath;
+                        },
+                        ConvertTo = outputPath =>
+                        {
+                            if (!File.Exists(outputPath))
+                            {
+                                NcmConverter.Convert(filePath, outputPath);
+                            }
+                        },
+                        DeleteTempOutputFile = () => FileSystemHelper.TryDeleteTempFile(outputPath),
+                        SourcePath = filePath,
                         Title = trackInfo.Metadata.Title,
                         Subtitle = App.GetLocalizedString("MediaItemControl/SubtitleFormat")
                             .Replace("{AR}", trackInfo.Metadata.Artist)
@@ -67,10 +83,35 @@ namespace Ncm2Mp3GUI
         /// <summary>用系统 shell 调起与音频关联的程序，播放临时目录里的输出文件。</summary>
         private async Task PlayItemAsync(MediaItem item)
         {
-            if (string.IsNullOrEmpty(item.OutputPath) || !File.Exists(item.OutputPath)) return;
+            if (item.SavedPath != string.Empty && File.Exists(item.SavedPath))
+            {
+                // 如果用户已经保存过这个条目，就直接播放保存后的文件，而不是转换临时文件
+                try
+                {
+                    var file = await StorageFile.GetFileFromPathAsync(item.SavedPath);
+                    var res = await Launcher.LaunchFileAsync(file);
+                    if (!res)
+                    {
+                        await ShowMessageAsync(App.GetLocalizedString("MainPage/PlayFailedMessage"));
+                    }
+                }
+                catch (Exception)
+                {
+                    await ShowMessageAsync(App.GetLocalizedString("MainPage/PlayFailedMessage"));
+                }
+                return;
+            } else item.SavedPath = string.Empty; // 如果保存后的文件没了，清空避免下次判断出问题
+            string outputpath;
+            try { outputpath = item.GetTempOutputFile(); }
+            catch (FileNotFoundException ex)
+            {
+                await ShowMessageAsync(App.GetLocalizedString("MainPage/SourceNotFoundMessage").Replace("{MESSAGE}", ex.Message));
+                return;
+            }
+            if (string.IsNullOrEmpty(outputpath) || !File.Exists(outputpath)) return;
             try
             {
-                var file = await StorageFile.GetFileFromPathAsync(item.OutputPath);
+                var file = await StorageFile.GetFileFromPathAsync(outputpath);
                 if (!await Launcher.LaunchFileAsync(file))
                 {
                     await ShowMessageAsync(App.GetLocalizedString("MainPage/PlayFailedMessage"));
@@ -85,7 +126,6 @@ namespace Ncm2Mp3GUI
         /// <summary>弹出保存单个文件的窗口，把临时目录里的输出文件另存到用户选择的位置。</summary>
         private async Task SaveItemAsAsync(MediaItem item)
         {
-            if (string.IsNullOrEmpty(item.OutputPath) || !File.Exists(item.OutputPath)) return;
             try
             {
                 string extension = Path.GetExtension(item.OutputPath);
@@ -93,14 +133,14 @@ namespace Ncm2Mp3GUI
                 {
                     SuggestedStartLocation = PickerLocationId.MusicLibrary,
                     SuggestedFileName = Path.GetFileNameWithoutExtension(item.OutputPath),
-                    DefaultFileExtension = extension,
-                    CommitButtonText = App.GetLocalizedString("MainPage/SaveAsCommitButtonText"), // 确认按钮显示为“另存为”
+                    DefaultFileExtension = extension
                 };
                 picker.FileTypeChoices.Add(App.GetLocalizedString("MainPage/AudioFileTypeName"), new List<string> { extension });
 
                 var result = await picker.PickSaveFileAsync();
                 if (result is null) return; // 用户取消了保存
-                File.Copy(item.OutputPath, result.Path, true);
+                item.ConvertTo(result.Path);
+                item.SavedPath = result.Path; // 保存成功后设置保存路径
             }
             catch (Exception ex)
             {
@@ -112,8 +152,8 @@ namespace Ncm2Mp3GUI
         private void DeleteItem(MediaItem item)
         {
             MediaList.RemoveItem(item);
-            FileSystemHelper.TryDeleteTempFile(item.OutputPath);
-            FileSystemHelper.TryDeleteTempFile(item.TempSourcePath);
+            item.DeleteTempOutputFile();
+            FileSystemHelper.TryDeleteTempFile(item.SourcePath);
             FileSystemHelper.TryDeleteTempFile(item.ImagePath);
             UpdateEmptyTip();
             UpdateSearchSuggestions(); // 同步移除搜索框里对应的建议
@@ -142,8 +182,8 @@ namespace Ncm2Mp3GUI
                 // 同时删除这些条目在临时目录里对应的输出音频、原始 ncm 副本和封面
                 foreach (var item in items)
                 {
-                    FileSystemHelper.TryDeleteTempFile(item.OutputPath);
-                    FileSystemHelper.TryDeleteTempFile(item.TempSourcePath);
+                    item.DeleteTempOutputFile();
+                    FileSystemHelper.TryDeleteTempFile(item.SourcePath);
                     FileSystemHelper.TryDeleteTempFile(item.ImagePath);
                 }
                 _coverIndex = 0;
@@ -173,8 +213,9 @@ namespace Ncm2Mp3GUI
 
                 foreach (var item in MediaList.Items)
                 {
-                    if (string.IsNullOrEmpty(item.OutputPath) || !File.Exists(item.OutputPath)) continue;
-                    File.Copy(item.OutputPath, Path.Combine(result.Path, Path.GetFileName(item.OutputPath)), true);
+                    var path = Path.Combine(result.Path, Path.GetFileName(item.OutputPath));
+                    item.ConvertTo(path);
+                    item.SavedPath = path;
                 }
             }
             catch (Exception ex)

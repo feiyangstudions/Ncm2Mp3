@@ -174,4 +174,8 @@
   <data name="LoadFromFolderButton.Text" xml:space="preserve">
     <value>Load From Folder</value>
   </data>
+  <data name="MainPage.SourceNotFoundMessage" xml:space="preserve">
+    <value>Error: Source file not found.
+{MESSAGE}</value>
+  </data>
 </root>

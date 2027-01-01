@@ -174,4 +174,8 @@
   <data name="LoadFromFolderButton.Text" xml:space="preserve">
     <value>从文件夹导入</value>
   </data>
+  <data name="MainPage.SourceNotFoundMessage" xml:space="preserve">
+    <value>错误: 源文件未找到
+{MESSAGE}</value>
+  </data>
 </root>
